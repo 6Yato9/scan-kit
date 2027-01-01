@@ -1,5 +1,5 @@
 // app/settings/about.tsx
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, StyleSheet, Text, View } from 'react-native';
 import Constants from 'expo-constants';
 import { useTheme } from '@/contexts/theme-context';
 import { ToolScreen } from '@/components/tool-ui';
@@ -7,6 +7,20 @@ import { BrandMark } from '@/components/brand-mark';
 import { SettingsGroup, SettingsRow } from '@/components/settings-list';
 import { Spacing, Type } from '@/lib/theme';
 import { openStoreReviewPage } from '@/lib/review-prompt';
+
+// Both stores require the privacy policy to be reachable from inside the app.
+// Their listings link to the same pages.
+const PRIVACY_URL = 'https://www.zerohorizon.studio/works/detail/scan-kit/privacy-policy';
+const SUPPORT_URL = 'https://www.zerohorizon.studio/works/detail/scan-kit/support';
+
+/** Opens a page in the browser: the app itself never goes online. */
+async function openPage(url: string) {
+  try {
+    await Linking.openURL(url);
+  } catch {
+    Alert.alert('Couldn’t open the page', `You can find it at ${url.replace('https://www.', '')}`);
+  }
+}
 
 async function rate() {
   if (!(await openStoreReviewPage())) {
@@ -31,10 +45,27 @@ export default function AboutScreen() {
 
       <SettingsGroup title="Your data">
         <SettingsRow icon="phone-portrait-outline" hue="green" label="Stored on this device" description={'Scans never leave your phone unless you share\u00A0them.'} />
-        <SettingsRow icon="cloud-offline-outline" hue="blue" label="Works offline" description={'Scanning, text recognition and export need no\u00A0connection.'} last />
+        <SettingsRow icon="cloud-offline-outline" hue="blue" label="Works offline" description={'Scanning, text recognition and export need no\u00A0connection.'} />
+        <SettingsRow
+          icon="document-text-outline"
+          hue="indigo"
+          label="Privacy policy"
+          description="Opens in your browser."
+          accessory={{ type: 'chevron' }}
+          onPress={() => openPage(PRIVACY_URL)}
+          last
+        />
       </SettingsGroup>
 
-      <SettingsGroup title="Support Scan Kit">
+      <SettingsGroup title="Support">
+        <SettingsRow
+          icon="help-circle-outline"
+          hue="blue"
+          label="Get help"
+          description={'Common questions, and how to contact\u00A0us.'}
+          accessory={{ type: 'chevron' }}
+          onPress={() => openPage(SUPPORT_URL)}
+        />
         <SettingsRow
           icon="star-outline"
           hue="amber"

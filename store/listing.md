@@ -61,16 +61,16 @@ document,receipt,camera,text,signature,fill,form,merge,compress,convert,photo,pa
 
 ## Support URL
 
-https://www.zerohorizon.studio/scan-kit
+https://www.zerohorizon.studio/works/detail/scan-kit/support
 
 ## Marketing URL
 
-https://www.zerohorizon.studio/scan-kit
+https://www.zerohorizon.studio/works/detail/scan-kit
 
 ## Privacy Policy URL
 
-https://www.zerohorizon.studio/scan-kit/privacy
-(Publish `store/privacy-policy.md` there; zerohorizon.studio returned HTTP 402 on 2026-11-23.)
+https://www.zerohorizon.studio/works/detail/scan-kit/privacy-policy
+(Also linked inside the app: Settings, About. Page source: `tools/pages/scan-kit-privacy.html` in the zero-horizon-studio repo.)
 
 ## Copyright
 

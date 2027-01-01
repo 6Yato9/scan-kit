@@ -59,8 +59,8 @@ Made for phones and tablets, in light and dark mode.
 
 ## Store settings
 
-Category: Productivity. Website: https://www.zerohorizon.studio/scan-kit
-Privacy policy: https://www.zerohorizon.studio/scan-kit/privacy
+Category: Productivity. Website: https://www.zerohorizon.studio/works/detail/scan-kit
+Privacy policy: https://www.zerohorizon.studio/works/detail/scan-kit/privacy-policy
 
 ## App content answers
 
