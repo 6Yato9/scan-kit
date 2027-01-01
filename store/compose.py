@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Scan Kit App Store screenshots: headline on the brand colour, the app
-screen in a device frame that runs off the bottom edge.
+"""Scan Kit store screenshots: a headline over coloured smoke on black (smoke.py), and the
+app screen in a device frame that runs off the bottom edge.
 
-  python3 compose.py iphone|ipad VERB "DESCRIPTOR" raw.png out.png
+  python3 compose.py all      every App Store and Google Play screenshot, into final/
+  python3 compose.py iphone|ipad|play|tablet VERB "DESCRIPTOR" raw.png out.png      one, on the accent
 
-iPhone: 1320 x 2868 (6.9" slot). iPad: 2048 x 2732 (13" slot).
-
-  python3 compose.py web
-
-redraws the iPhone set in the icon's black and white for zerohorizon.studio, into final/web/.
+One plume runs through each set, so the smoke carries on from one screenshot to the next.
+Needs Pillow, NumPy and OpenCV (~/.venvs/main). iPhone: 1320 x 2868 (6.9" slot) and
+1206 x 2622 (6.3"). iPad: 2048 x 2732 (13" slot).
 """
 import sys
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 BG = (10, 138, 156)          # #0A8A9C, the app's accent
 BLACK = "/Library/Fonts/SF-Pro-Display-Black.otf"
@@ -63,13 +62,32 @@ IPHONE = [
     ("08-private", "KEEP", "EVERY FILE ON YOUR PHONE", "02-files"),
 ]
 
+# The same for iPad and Android tablets; %s is the device's name
+TABLET = [
+    ("01-scan", "SCAN", "SHARP PAGES IN SECONDS", "03-viewer"),
+    ("02-private", "KEEP", "EVERY FILE ON YOUR %s", "02-files"),
+    ("03-tools", "EDIT", "21 PDF TOOLS, ALL FREE", "04-tools"),
+    ("04-import", "IMPORT", "PHOTOS AND PDFS IN ONE TAP", "01-home"),
+]
+EDGE = (92, 92, 98)          # the device's outline on black
 
-def compose(kind, verb, desc, shot_path, out_path, bg=BG, edge=None):
-    """`edge` outlines the device, so a black phone still shows on a black background."""
+
+def shade(img, text, amount=0.62):
+    """Darkens `img` softly around the white parts of the mask `text`, so type reads over smoke."""
+    small = text.resize((text.width // 12, text.height // 12), Image.BOX).point(lambda v: 255 if v > 8 else 0)
+    small = small.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(5))
+    keep = small.resize(text.size, Image.BICUBIC).point(lambda v: round(255 - v * amount))
+    return ImageChops.multiply(img, Image.merge("RGB", [keep] * 3))
+
+
+def compose(kind, verb, desc, shot_path, out_path, bg=BG, edge=None, back=None):
+    """`edge` outlines the device, so a black phone still shows on a black background;
+    `back` is a picture to use instead of the plain `bg`."""
     s = SPECS[kind]
     W, H = s["W"], s["H"]
-    img = Image.new("RGB", (W, H), bg)
-    d = ImageDraw.Draw(img)
+    img = back.copy() if back else Image.new("RGB", (W, H), bg)
+    type_ = Image.new("L", (W, H), 0)
+    d = ImageDraw.Draw(type_)
 
     # Headline
     y = s["top"]
@@ -77,14 +95,18 @@ def compose(kind, verb, desc, shot_path, out_path, bg=BG, edge=None):
     while d.textlength(verb, font=vf) > W * 0.86:
         vf = ImageFont.truetype(BLACK, vf.size - 8)
     b = d.textbbox((0, 0), verb, font=vf)
-    d.text((W / 2, y - b[1]), verb, font=vf, fill="white", anchor="mt")
+    d.text((W / 2, y - b[1]), verb, font=vf, fill=255, anchor="mt")
     y += b[3] - b[1] + 44
     df = ImageFont.truetype(HEAVY, s["desc"])
     for line in wrap(d, desc, df, W * 0.80):
         b = d.textbbox((0, 0), line, font=df)
-        d.text((W / 2, y - b[1]), line, font=df, fill=(255, 255, 255), anchor="mt")
+        d.text((W / 2, y - b[1]), line, font=df, fill=255, anchor="mt")
         y += b[3] - b[1] + 26
     text_bottom = y
+    if back:
+        img = shade(img, type_)
+    img.paste((255, 255, 255), (0, 0), type_)
+    d = ImageDraw.Draw(img)
 
     # Device: black body with rounded corners, screen inset by the bezel.
     dev_w = s["dev_w"]
@@ -100,7 +122,6 @@ def compose(kind, verb, desc, shot_path, out_path, bg=BG, edge=None):
     shadow = Image.new("L", (W, H), 0)
     ImageDraw.Draw(shadow).rounded_rectangle(
         [dev_x, dev_y + 30, dev_x + dev_w, (H + 400) if dev_y + bezel + scr_h >= H else dev_y + 2 * bezel + scr_h + 30], radius=s["radius"], fill=90)
-    from PIL import ImageFilter
     shadow = shadow.filter(ImageFilter.GaussianBlur(40))
     if edge is None:
         img.paste((0, 40, 50), (0, 0), shadow)
@@ -126,12 +147,33 @@ def compose(kind, verb, desc, shot_path, out_path, bg=BG, edge=None):
     print(f"{out_path} {W}x{H}")
 
 
+def compose_set(kind, folder, rows, raw, seed, name=""):
+    """A whole set over one continuous plume."""
+    import os
+    from smoke import smoke
+    os.makedirs(folder, exist_ok=True)
+    W, H = SPECS[kind]["W"], SPECS[kind]["H"]
+    plume = smoke(W * len(rows), H, seed=seed, centre=0.33, spread=0.2)
+    for i, (file, verb, desc, shot) in enumerate(rows):
+        compose(kind, verb, desc.replace("%s", name), f"raw/{raw}/{shot}.png", f"{folder}/{file}.png",
+                edge=EDGE, back=plume.crop((i * W, 0, (i + 1) * W, H)))
+
+
+def small_iphone(file):
+    Image.open(f"final/iphone/{file}.png").resize((1206, 2622), Image.LANCZOS).save(f"final/iphone-6.3/{file}.png")
+
+
 if __name__ == "__main__":
-    if sys.argv[1:] == ["web"]:
-        import os
-        os.makedirs("final/web/iphone", exist_ok=True)
-        for name, verb, desc, raw in IPHONE:
-            compose("iphone", verb, desc, f"raw/iphone/{raw}.png", f"final/web/iphone/{name}.png",
-                    bg=(0, 0, 0), edge=(74, 74, 78))
+    if sys.argv[1:] == ["all"]:
+        from concurrent.futures import ProcessPoolExecutor
+        with ProcessPoolExecutor(3) as pool:
+            jobs = [pool.submit(compose_set, *a) for a in (
+                ("iphone", "final/iphone", IPHONE, "iphone", 7),
+                ("play", "final/play/phone", IPHONE, "iphone", 7),
+                ("ipad", "final/ipad", TABLET, "ipad", 7, "IPAD"),
+                ("tablet", "final/play/tablet", TABLET, "ipad", 7, "TABLET"))]
+            for j in jobs:
+                j.result()
+            list(pool.map(small_iphone, [r[0] for r in IPHONE]))
     else:
         compose(*sys.argv[1:6])

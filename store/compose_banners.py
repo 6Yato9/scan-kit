@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""Header (3840 x 1646) and Search Results (3840 x 2560) assets for the
-App Store product page, in the screenshots' style.
+"""The wide pictures, over the same coloured smoke as the screenshots:
 
-  python3 compose_banners.py web
+  python3 compose_banners.py         header (3840 x 1646) and search results (3840 x 2560) for the
+                                     App Store, feature graphic (1024 x 500) for Google Play
+  python3 compose_banners.py web     the website's card: the icon's SCAN on plain black, into final/web/
+"""
+import sys
 
-draws the website's black header and its key art (the icon's word on black) into final/web/."""
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-BG = (10, 138, 156)
+from compose import EDGE, shade
+from smoke import smoke
+
 BLACK = "/Library/Fonts/SF-Pro-Display-Black.otf"
 HEAVY = "/Library/Fonts/SF-Pro-Display-Heavy.otf"
 
@@ -32,21 +36,15 @@ def phone(shot_path, width, edge=None):
     return out
 
 
-def place(canvas, ph, cx, top, shadow=True):
-    """Paste a phone centred on cx with a soft shadow."""
+def place(canvas, ph, cx, top):
+    """Paste a phone centred on cx."""
     x = round(cx - ph.width / 2)
-    if shadow:
-        sh = Image.new("L", canvas.size, 0)
-        a = ph.split()[3]
-        sh.paste(a.point(lambda v: 110 if v else 0), (x + 10, top + 40))
-        sh = sh.filter(ImageFilter.GaussianBlur(45))
-        canvas.paste((0, 45, 55), (0, 0), sh)
     canvas.paste(ph, (x, top), ph)
 
 
-def header(out, bg=BG, edge=None):
+def header(out):
     W, H = 3840, 1646
-    c = Image.new("RGB", (W, H), bg)
+    c = smoke(W, H, seed=3, centre=0.5, spread=0.27, unit=1500)
     shots = ["raw/iphone/06-tools.png", "raw/iphone/07-find.png", "raw/iphone/04-viewer.png",
              "raw/iphone/08-sign.png", "raw/iphone/02-files.png"]
     widths = [560, 640, 740, 640, 560]
@@ -54,22 +52,44 @@ def header(out, bg=BG, edge=None):
     tops = [330, 230, 130, 230, 330]
     order = [0, 4, 1, 3, 2]  # middle phone last, on top
     for i in order:
-        place(c, phone(shots[i], widths[i], edge), xs[i], tops[i], shadow=edge is None)
+        place(c, phone(shots[i], widths[i], EDGE), xs[i], tops[i])
     c.save(out)
     print(out, c.size)
 
 
+def words(c, lines):
+    """White type, each (x, y, text, font file, size, anchor), on a softly shaded patch."""
+    m = Image.new("L", c.size, 0)
+    d = ImageDraw.Draw(m)
+    for x, y, text, face, size, anchor in lines:
+        d.text((x, y), text, font=ImageFont.truetype(face, size), fill=255, anchor=anchor)
+    c = shade(c, m)
+    c.paste((255, 255, 255), (0, 0), m)
+    return c
+
+
 def search(out):
     W, H = 3840, 2560
-    c = Image.new("RGB", (W, H), BG)
-    d = ImageDraw.Draw(c)
-    f1 = ImageFont.truetype(BLACK, 230)
-    f2 = ImageFont.truetype(HEAVY, 120)
-    d.text((W / 2, 170), "SCAN. FIND. SIGN.", font=f1, fill="white", anchor="mt")
-    d.text((W / 2, 450), "ALL ON YOUR PHONE. NO ACCOUNT, NO CLOUD.", font=f2, fill="white", anchor="mt")
+    c = words(smoke(W, H, seed=7, centre=0.36, spread=0.24, unit=1500), [
+        (W / 2, 170, "SCAN. FIND. SIGN.", BLACK, 230, "mt"),
+        (W / 2, 450, "ALL ON YOUR PHONE. NO ACCOUNT, NO CLOUD.", HEAVY, 120, "mt")])
     shots = ["raw/iphone/04-viewer.png", "raw/iphone/07-find.png", "raw/iphone/08-sign.png"]
     for s, cx in zip(shots, [W / 2 - 1080, W / 2, W / 2 + 1080]):
-        place(c, phone(s, 900), cx, 760)
+        place(c, phone(s, 900, EDGE), cx, 760)
+    c.save(out)
+    print(out, c.size)
+
+
+def feature(out):
+    """Google Play feature graphic, 1024 x 500, drawn at four times the size."""
+    W, H = 4096, 2000
+    c = words(smoke(W, H, seed=3, centre=0.5, spread=0.27, unit=1700), [
+        (240, 600, "Scan Kit", BLACK, 368, "lt"),
+        (248, 1072, "Scan, find and sign PDFs.", HEAVY, 144, "lt"),
+        (248, 1256, "All on your phone.", HEAVY, 144, "lt")])
+    place(c, phone("raw/iphone/07-find.png", 760, EDGE), 2800, 480)
+    place(c, phone("raw/iphone/04-viewer.png", 840, EDGE), 3520, 280)
+    c = c.resize((1024, 500), Image.LANCZOS)
     c.save(out)
     print(out, c.size)
 
@@ -87,28 +107,10 @@ def key_art(out):
     print(out, c.size)
 
 
-if __name__ == "__main__" and "web" in __import__("sys").argv:
-    header("final/web/header-3840x1646.png", bg=(0, 0, 0), edge=(74, 74, 78))
-    key_art("final/web/key-art-3200x1800.png")
-elif __name__ == "__main__":
-    header("final/header-3840x1646.png")
-    search("final/search-results-3840x2560.png")
-
-
-def feature(out):
-    """Google Play feature graphic, 1024 x 500."""
-    W, H = 1024, 500
-    c = Image.new("RGB", (W, H), BG)
-    d = ImageDraw.Draw(c)
-    d.text((60, 150), "Scan Kit", font=ImageFont.truetype(BLACK, 92), fill="white", anchor="lt")
-    f2 = ImageFont.truetype(HEAVY, 36)
-    d.text((62, 268), "Scan, find and sign PDFs.", font=f2, fill="white", anchor="lt")
-    d.text((62, 314), "All on your phone.", font=f2, fill="white", anchor="lt")
-    place(c, phone("raw/iphone/07-find.png", 190), 700, 120)
-    place(c, phone("raw/iphone/04-viewer.png", 210), 880, 70)
-    c.save(out)
-    print(out, c.size)
-
-
-if __name__ == "__main__" and "feature" in __import__("sys").argv:
-    feature("final/play/feature-1024x500.png")
+if __name__ == "__main__":
+    if "web" in sys.argv:
+        key_art("final/web/key-art-3200x1800.png")
+    else:
+        header("final/header-3840x1646.png")
+        search("final/search-results-3840x2560.png")
+        feature("final/play/feature-1024x500.png")

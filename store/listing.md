@@ -92,4 +92,5 @@ Data Not Collected.
 
 - iPhone 6.9" (1320 × 2868): `store/final/iphone/01…08`
 - iPad 13" (2048 × 2732): `store/final/ipad/01…04`
-- Raw simulator captures: `store/raw/`; rebuild with `python3 store/compose.py iphone|ipad VERB "DESCRIPTOR" raw.png out.png`.
+- iPhone 6.3" (1206 × 2622): `store/final/iphone-6.3/01…08`
+- Raw simulator captures: `store/raw/`. Rebuild with `compose.py all` and `compose_banners.py` in `store/`, using `~/.venvs/main/bin/python`; `smoke.py` draws the background.
